@@ -24,14 +24,26 @@ function LoginForm() {
 
     try {
       const supabase = createClient();
-      const { error: authError } = await supabase.auth.signInWithPassword({
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
       if (authError) throw authError;
-      router.push(redirect);
-      router.refresh();
+
+      // Check if user is admin and redirect accordingly
+      const { data: userData } = await supabase
+        .from('users')
+        .select('role')
+        .eq('id', authData.user.id)
+        .single();
+
+      if (userData?.role === 'admin') {
+        window.location.href = '/admin';
+      } else {
+        router.push(redirect);
+        router.refresh();
+      }
     } catch (err) {
       if (err instanceof TypeError && err.message === 'Failed to fetch') {
         setError('Unable to connect to the server. Please check that Supabase is configured in your .env.local file.');

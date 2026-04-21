@@ -47,14 +47,20 @@ export async function middleware(request) {
       return NextResponse.redirect(url);
     }
 
-    // Check admin role
-    const { data: userData } = await supabase
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
-      .single();
+    // Check admin role using service role key to bypass RLS
+    const roleRes = await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/users?select=role&id=eq.${user.id}`,
+      {
+        headers: {
+          'apikey': process.env.SUPABASE_SERVICE_ROLE_KEY,
+          'Authorization': `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
+          'Accept': 'application/json',
+        },
+      }
+    );
+    const roleData = await roleRes.json();
 
-    if (!userData || userData.role !== 'admin') {
+    if (!roleData?.[0] || roleData[0].role !== 'admin') {
       const url = request.nextUrl.clone();
       url.pathname = '/dashboard';
       return NextResponse.redirect(url);
